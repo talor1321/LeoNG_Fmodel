@@ -7,7 +7,8 @@ from Data import Data
 # We import the ISA definitions from our new file
 from ISA import OpCode, ISA_DEFINITION
 # Import all register types for validation
-from Configs import LR_REG_TYPE, CR_REG_TYPE 
+# --- FIX: Added GP_REG_TYPE to this import line ---
+from Configs import LR_REG_TYPE, CR_REG_TYPE, GP_REG_TYPE, XMEM_ROW_TYPE 
 
 # Use TYPE_CHECKING to avoid circular imports at runtime
 # These are only needed for type hints
@@ -91,6 +92,8 @@ class Instruction:
         # This acts as a dispatcher based on the operation
         if self.operation == OpCode.ADD:
             self.ADD(registers, memory)
+        # elif self.operation == OpCode.ADD_LR: # <-- Removed
+        #     self.ADD_LR(registers, memory)
         elif self.operation == OpCode.LOAD:
             self.LOAD(registers, memory)
         elif self.operation == OpCode.MAC:
@@ -103,30 +106,80 @@ class Instruction:
             self.JE(registers, memory)
         elif self.operation == OpCode.QNSTORE:
             self.QNSTORE(registers, memory)
-        # elif self.operation == OpCode.SET: <-- Removed
-        #     self.SET(registers, memory)
-        elif self.operation == OpCode.SET_CR: # <-- Added
+        elif self.operation == OpCode.SET_CR: 
             self.SET_CR(registers, memory)
-        elif self.operation == OpCode.SET_LR: # <-- Added
+        elif self.operation == OpCode.SET_LR: 
             self.SET_LR(registers, memory)
         else:
             raise NotImplementedError(f"Execution logic for {self.operation.name} is not implemented.")
 
-    # --- Placeholder Methods for Each Operation ---
+    # --- Implemented & Placeholder Methods ---
 
     def ADD(self, registers: 'Registers', memory: 'Xmem'):
-        print(f"  (Placeholder) Executing ADD logic...")
+        # ADD is defined in ISA as ['int8', 'int8', 'int8']
+        # Assumes: ADD Rd(arg0), Rs1(arg1), Rs2(arg2)
+        
+        # 1. Get register indices from arguments
+        dest_idx = self.arguments[0].data_decimal
+        src1_idx = self.arguments[1].data_decimal
+        src2_idx = self.arguments[2].data_decimal
+
+        # 2. Read the Data objects from the source GP registers
+        src1_data = registers.Read_GP(src1_idx)
+        src2_data = registers.Read_GP(src2_idx)
+        
+        # 3. Get their decimal values
+        val1 = src1_data.data_decimal
+        val2 = src2_data.data_decimal
+        
+        # 4. Calculate the result
+        result_val = val1 + val2
+        
+        # 5. Create a new 1024-bit Data object. The Data class constructor
+        #    will automatically handle 1024-bit overflow (truncation).
+        result_data = Data(data_type=GP_REG_TYPE, data_decimal=result_val)
+
+        # 6. Write the result back to the destination GP register
+        print(f"  (Implemented) ADD: Writing GP{dest_idx} = {val1} + {val2} (Result: {result_val})")
+        registers.Write_GP(dest_idx, result_data)
         pass
 
     def LOAD(self, registers: 'Registers', memory: 'Xmem'):
-        print(f"  (Placeholder) Executing LOAD logic...")
+        # LOAD is defined in ISA as ['int8', 'int8', 'int8']
+        # Assumes: LOAD RX(arg0), CR(arg1), LR(arg2)
+        
+        # 1. Get register indices from arguments
+        rx_index = self.arguments[0].data_decimal
+        cr_index = self.arguments[1].data_decimal
+        lr_index = self.arguments[2].data_decimal
+
+        # 2. Read decimal values from CR and LR registers
+        cr_val = registers.Read_CR(cr_index).data_decimal
+        lr_val = registers.Read_LR(lr_index).data_decimal
+        
+        # 3. Calculate the memory address
+        address = cr_val + lr_val
+        
+        # 4. Read the data from memory
+        print(f"  (Implemented) LOAD: Reading from Mem[{address}] (CR{cr_index}[{cr_val}] + LR{lr_index}[{lr_val}])...")
+        data_from_mem = memory.Read(address)
+        
+        # 5. Check types. Memory data must match GP register type.
+        #    (XMEM_ROW_TYPE and GP_REG_TYPE are both 'int1024' via Configs.py)
+        if data_from_mem.data_type != GP_REG_TYPE: # <-- This line will now work
+            raise TypeError(
+                f"LOAD Error: Memory data type ({data_from_mem.data_type}) "
+                f"does not match GP register type ({GP_REG_TYPE})."
+            )
+            
+        # 6. Write the data to the GP register
+        print(f"  (Implemented) LOAD: Writing GP{rx_index} = {data_from_mem.data_decimal}")
+        registers.Write_GP(rx_index, data_from_mem)
         pass
 
-    # --- SET methods are now explicit ---
-    
-    # def SET(...): <-- Removed
+    # def ADD_LR(...): <-- Removed
 
-    def MAC(self, registers: 'Registers', memory: 'Xdim'):
+    def MAC(self, registers: 'Registers', memory: 'Xmem'):
         print(f"  (Placeholder) Executing MAC logic...")
         pass
 
@@ -143,11 +196,9 @@ class Instruction:
         pass
 
     def QNSTORE(self, registers: 'Registers', memory: 'Xmem'):
-        print(f"  (Placeholder) ExecZuting QNSTORE logic...")
+        print(f"  (Placeholder) Executing QNSTORE logic...")
         pass
         
-    # --- New Implemented SET Methods ---
-
     def SET_CR(self, registers: 'Registers', memory: 'Xmem'):
         # SET_CR is defined in ISA as ['int8', 'int32']
         # Assumes: SET_CR CR(arg0), immediate_val(arg1)

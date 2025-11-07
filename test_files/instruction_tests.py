@@ -1,5 +1,10 @@
 # This script tests the execution of instructions.
 # It will test SET_CR and SET_LR and then display the register state.
+import sys
+import os
+current_dir = os.path.dirname(os.path.abspath(__file__))
+parent_dir = os.path.dirname(current_dir)
+sys.path.append(parent_dir)
 
 from Data import Data
 from ISA import OpCode

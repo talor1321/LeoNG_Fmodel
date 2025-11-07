@@ -32,7 +32,7 @@ class OpCode(Enum):
 
 ISA_DEFINITION = {
     # ADD LR, imm -> [int8 (LR num), int8 (imm)]
-    OpCode.ADD: ['int8', 'int8'],
+    OpCode.ADD: ['int8', 'int8', 'int8'],
     
     # LOAD RX, CR, LR -> [int8 (RX num), int8 (CR num), int8 (LR num)]
     OpCode.LOAD: ['int8', 'int8', 'int8'],
